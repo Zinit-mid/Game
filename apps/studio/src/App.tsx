@@ -75,7 +75,7 @@ export function App() {
   if (!project) {
     return (
       <div className="studio-shell" style={{ alignItems: "center", justifyContent: "center" }}>
-        <div style={{ color: "var(--text-secondary)" }}>Đang khởi tạo Tru Tiên Game Studio...</div>
+        <div style={{ color: "var(--text-secondary)" }}>Đang khởi tạo Game Setup...</div>
       </div>
     );
   }

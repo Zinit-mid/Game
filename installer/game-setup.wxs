@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Game Setup" Language="1033"
+           Version="$(var.ProductVersion)" Manufacturer="Game Setup"
+           UpgradeCode="B74A8C31-52D0-4E9B-9C41-8A7E2D104F62">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser"
+             InstallPrivileges="limited" Platform="x64" />
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer version of Game Setup is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Condition Message="Game Setup requires 64-bit Windows.">VersionNT64</Condition>
+    <Icon Id="AppIcon" SourceFile="$(var.AppIcon)" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="MsiLogging" Value="voicewarmup" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="Open Game Setup from the Windows Start menu." />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <Property Id="INSTALLFOLDER" Secure="yes" />
+    <Property Id="DESKTOPSHORTCUT" Secure="yes">
+      <RegistrySearch Id="PreviousDesktopShortcut" Root="HKCU"
+                      Key="Software\GameSetup\Installer" Name="DesktopShortcut"
+                      Type="raw" Win64="yes" />
+    </Property>
+    <Property Id="PREVIOUSINSTALLFOLDER">
+      <RegistrySearch Id="PreviousAppFolder" Root="HKCU" Key="Software\GameSetup\Installer"
+                      Name="InstallLocation" Type="raw" Win64="yes" />
+    </Property>
+    <SetProperty Id="INSTALLFOLDER" Value="[PREVIOUSINSTALLFOLDER]" Before="CostFinalize" Sequence="both">
+      PREVIOUSINSTALLFOLDER AND NOT INSTALLFOLDER
+    </SetProperty>
+    <SetProperty Id="ARPINSTALLLOCATION" Value="[INSTALLFOLDER]" After="CostFinalize" Sequence="execute">NOT REMOVE</SetProperty>
+
+    <UIRef Id="WixUI_Common" />
+    <UI>
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="9" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI" Size="12" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI" Size="12" Bold="yes" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+      <DialogRef Id="BrowseDlg" />
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="InvalidDirDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="UserExit" />
+      <Dialog Id="GameSetupWelcome" Width="370" Height="195" Title="[ProductName] Installer">
+        <Control Id="Title" Type="Text" X="20" Y="18" Width="330" Height="20" Text="{\WixUI_Font_Title}Game Setup [ProductVersion]" />
+        <Control Id="Details" Type="Text" X="20" Y="49" Width="330" Height="38" Text="Choose a folder your Windows account can write to. Your game projects and asset library remain safely in LocalAppData." />
+        <Control Id="FolderLabel" Type="Text" X="20" Y="91" Width="330" Height="14" Text="Installation folder" />
+        <Control Id="Folder" Type="PathEdit" X="20" Y="108" Width="252" Height="18" Property="WIXUI_INSTALLDIR" Indirect="yes" />
+        <Control Id="Browse" Type="PushButton" X="283" Y="108" Width="67" Height="18" Text="Browse...">
+          <Publish Property="_BrowseProperty" Value="[WIXUI_INSTALLDIR]" Order="1">1</Publish>
+          <Publish Event="SpawnDialog" Value="BrowseDlg" Order="2">1</Publish>
+        </Control>
+        <Control Id="DesktopOption" Type="CheckBox" X="20" Y="132" Width="330" Height="17"
+                 Property="DESKTOPSHORTCUT" CheckBoxValue="1" Text="Create a desktop shortcut" />
+        <Control Id="Separator" Type="Line" X="0" Y="152" Width="370" Height="0" />
+        <Control Id="Install" Type="PushButton" X="208" Y="165" Width="63" Height="18" Default="yes" Text="Install">
+          <Publish Event="SetTargetPath" Value="[WIXUI_INSTALLDIR]" Order="1">1</Publish>
+          <Publish Event="DoAction" Value="WixUIValidatePath" Order="2">1</Publish>
+          <Publish Event="SpawnDialog" Value="InvalidDirDlg" Order="3"><![CDATA[WIXUI_INSTALLDIR_VALID <> "1"]]></Publish>
+          <Publish Event="EndDialog" Value="Return" Order="4">WIXUI_INSTALLDIR_VALID = "1"</Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="283" Y="165" Width="67" Height="18" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelDlg">1</Publish>
+        </Control>
+      </Dialog>
+      <Publish Dialog="BrowseDlg" Control="OK" Event="DoAction" Value="WixUIValidatePath" Order="3">1</Publish>
+      <Publish Dialog="BrowseDlg" Control="OK" Event="SpawnDialog" Value="InvalidDirDlg" Order="4"><![CDATA[WIXUI_INSTALLDIR_VALID <> "1"]]></Publish>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return">1</Publish>
+      <InstallUISequence>
+        <Show Dialog="GameSetupWelcome" Before="ProgressDlg">NOT Installed AND NOT REMOVE</Show>
+      </InstallUISequence>
+    </UI>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="INSTALLFOLDER" Name="GameSetupApp">
+          <Component Id="GameSetupProgram" Guid="91F4E2B8-34C7-4A12-8D95-2E607A43C118" Win64="yes">
+            <File Id="AppExe" Source="$(var.AppExe)" Name="Game-Setup.exe" />
+            <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Game Setup"
+                      Target="[#AppExe]" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+            <RegistryValue Root="HKCU" Key="Software\GameSetup\Installer" Name="Version"
+                           Value="$(var.ProductVersion)" Type="string" KeyPath="yes" />
+            <RegistryValue Root="HKCU" Key="Software\GameSetup\Installer" Name="InstallLocation"
+                           Value="[INSTALLFOLDER]" Type="string" />
+            <RemoveFolder Id="RemoveAppFolder" On="uninstall" />
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+      <Directory Id="DesktopFolder">
+        <Component Id="GameSetupDesktopShortcut" Guid="4E2C8A91-71F3-4B08-A6D4-5F19C380B2E7" Win64="yes">
+          <Condition>DESKTOPSHORTCUT = "1"</Condition>
+          <Shortcut Id="DesktopLink" Name="Game Setup"
+                    Target="[#AppExe]" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+          <RegistryValue Root="HKCU" Key="Software\GameSetup\Installer"
+                         Name="DesktopShortcut" Value="1" Type="string" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </Directory>
+
+    <Feature Id="GameSetupFeature" Title="Game Setup" Level="1">
+      <ComponentRef Id="GameSetupProgram" />
+      <ComponentRef Id="GameSetupDesktopShortcut" />
+    </Feature>
+  </Product>
+</Wix>

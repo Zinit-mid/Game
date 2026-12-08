@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Optional GitHub Release tag (e.g. v0.1.0). Leave empty to only upload Artifacts."
+        description: "Optional GitHub Release tag (e.g. v0.1.1). Leave empty to only upload Artifacts."
         required: false
         default: ""
 
@@ -41,31 +41,58 @@ jobs:
         working-directory: apps/studio
         run: npm ci
 
-      - name: Build Tauri Windows Installers (.msi & .exe)
+      - name: Build Tauri App & NSIS Installer (.exe)
         working-directory: apps/studio
-        run: npx tauri build --bundles msi,nsis
+        run: npx tauri build --bundles nsis
 
-      - name: Collect Installers & Generate SHA-256 Checksums
+      - name: Build & Verify Per-User MSI + Portable ZIP
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          $conf = Get-Content -Raw "apps/studio/src-tauri/tauri.conf.json" | ConvertFrom-Json
+          $ver = $conf.version
           New-Item -ItemType Directory -Force -Path dist-release | Out-Null
-          $roots = @(
-            "target/release/bundle",
-            "apps/studio/src-tauri/target/release/bundle"
+
+          # 1. Locate compiled release executable
+          $exeCandidates = @(
+            "target/release/game-maker-studio.exe",
+            "apps/studio/src-tauri/target/release/game-maker-studio.exe"
           )
-          foreach ($root in $roots) {
+          $appExe = $exeCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $appExe) {
+            throw "Không tìm thấy game-maker-studio.exe sau khi build Tauri!"
+          }
+
+          # 2. Build & test per-user MSI (fixes Windows Error 1909 / 2902)
+          & powershell -NoLogo -NoProfile -NonInteractive -File installer/build-msi.ps1 `
+            -Version $ver `
+            -AppExe $appExe `
+            -Destination dist-release `
+            -TestInstall
+          if ($LASTEXITCODE -ne 0) { throw "build-msi.ps1 failed: $LASTEXITCODE" }
+
+          # 3. Copy NSIS setup .exe
+          $bundleRoots = @(
+            "target/release/bundle/nsis",
+            "apps/studio/src-tauri/target/release/bundle/nsis"
+          )
+          foreach ($root in $bundleRoots) {
             if (Test-Path $root) {
-              Get-ChildItem -Path $root -Recurse -File | Where-Object {
-                $_.Extension -in @(".msi", ".exe")
-              } | ForEach-Object {
-                Copy-Item -Path $_.FullName -Destination "dist-release/$($_.Name)" -Force
+              Get-ChildItem -Path $root -Filter "*.exe" -File | ForEach-Object {
+                Copy-Item -Path $_.FullName -Destination "dist-release/Game-Setup-$ver-Windows-x64-setup.exe" -Force
               }
             }
           }
+
+          # 4. Create Portable ZIP (extract & run directly, zero installer needed)
+          $portableStage = Join-Path ([IO.Path]::GetTempPath()) "game-setup-portable"
+          if (Test-Path $portableStage) { Remove-Item -Recurse -Force $portableStage }
+          New-Item -ItemType Directory -Force -Path $portableStage | Out-Null
+          Copy-Item -Path $appExe -Destination (Join-Path $portableStage "Game-Setup.exe") -Force
+          Compress-Archive -Path (Join-Path $portableStage "*") -DestinationPath "dist-release/Game-Setup-$ver-Windows-x64-portable.zip" -Force
+
+          # 5. Generate SHA-256 checksums
           $files = Get-ChildItem -Path "dist-release" -File
-          if ($files.Count -eq 0) {
-            throw "Không tìm thấy tệp bộ cài .msi hoặc .exe sau khi build Tauri!"
-          }
           $hashes = foreach ($f in $files) {
             $h = (Get-FileHash -Path $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
             "$h  $($f.Name)"
@@ -76,7 +103,7 @@ jobs:
       - name: Upload Windows Installer Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Tru-Tien-Game-Studio-Windows-x64
+          name: Game-Setup-Windows-x64
           path: dist-release/*
           retention-days: 30
 
@@ -88,13 +115,14 @@ jobs:
         run: |
           $tag = if ("${{ inputs.release_tag }}" -ne "") { "${{ inputs.release_tag }}" } else { "${{ github.ref_name }}" }
           $notes = @(
-            "## Tru Tien Game Studio ($tag) — Windows x64",
+            "## Game Setup ($tag) — Windows x64",
             "",
             "Ứng dụng desktop hợp nhất Kho Tài Nguyên Game (TruTienDemo core) và Trình Làm Game 2D / 2.5D Isometric / 3D (Three.js + Bevy Native + Godot 4).",
             "",
-            "### Tệp cài đặt Windows x64",
-            "- *-setup.exe: Bộ cài NSIS gọn nhẹ (khuyên dùng, cài không cần quyền Admin).",
-            "- *.msi: Bộ cài Windows Installer truyền thống.",
+            "### Tệp cài đặt Windows x64 (đã sửa lỗi MSI 1909 / 2902)",
+            "- Game-Setup-*-Windows-x64-setup.exe: Bộ cài NSIS cho người dùng hiện tại (khuyên dùng).",
+            "- Game-Setup-*-Windows-x64.msi: Bộ cài MSI per-user (cài vào LocalAppData, không cần quyền Admin, tùy chọn shortcut Desktop để tránh lỗi 1909/2902).",
+            "- Game-Setup-*-Windows-x64-portable.zip: Bản chạy trực tiếp không cần cài đặt (giải nén và mở Game-Setup.exe).",
             "- SHA256SUMS.txt: Mã kiểm tra toàn vẹn tệp."
           ) -join "`n"
           $files = (Get-ChildItem -Path "dist-release" -File).FullName
@@ -102,5 +130,5 @@ jobs:
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag @files --clobber
           } else {
-            gh release create $tag @files --title "Tru Tien Game Studio $tag" --notes $notes
+            gh release create $tag @files --title "Game Setup $tag" --notes $notes
           }

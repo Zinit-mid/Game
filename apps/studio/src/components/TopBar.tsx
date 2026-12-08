@@ -35,7 +35,7 @@ export function TopBar({
     <header className="topbar">
       <div className="brand-group">
         <div className="brand-mark" aria-hidden="true">
-          TT
+          GS
         </div>
         <div className="brand-meta">
           <div className="brand-title">

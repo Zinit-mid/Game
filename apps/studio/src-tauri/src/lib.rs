@@ -84,7 +84,7 @@ fn default_data_dir() -> PathBuf {
             })
     }
     .unwrap_or_else(std::env::temp_dir)
-    .join("TruTienGameStudio")
+    .join("GameSetup")
 }
 
 fn to_catalog_item(asset: &Asset) -> CatalogAssetItem {
@@ -527,7 +527,7 @@ fn find_bevy_runtime_binary() -> Option<PathBuf> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app_state =
-        AppState::initialize(default_data_dir()).expect("Khởi tạo trạng thái Tru Tiên Game Studio");
+        AppState::initialize(default_data_dir()).expect("Khởi tạo trạng thái Game Setup");
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -548,5 +548,5 @@ pub fn run() {
             launch_bevy_native_playtest,
         ])
         .run(tauri::generate_context!())
-        .expect("Lỗi chạy Tru Tiên Game Studio");
+        .expect("Lỗi chạy Game Setup");
 }
