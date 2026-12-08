@@ -1,0 +1,18 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/asset-core",
+    "crates/game-core",
+    "crates/exporter",
+    "crates/bevy-runtime",
+    "apps/studio/src-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+
+[profile.release]
+lto = "thin"
+strip = "debuginfo"

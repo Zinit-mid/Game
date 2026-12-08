@@ -1,0 +1,32 @@
+name: Build & Test (Windows x64)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify-and-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Test Rust workspace crates
+        run: cargo test -p asset-core -p game-core -p exporter -p bevy-runtime
+
+      - name: Build Studio Frontend
+        working-directory: apps/studio
+        run: |
+          npm install
+          npm run build
+
+      - name: Check Tauri Desktop Backend
+        run: cargo check -p game-maker-studio

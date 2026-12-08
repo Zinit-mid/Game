@@ -1,0 +1,28 @@
+[package]
+name = "bevy-runtime"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Native Rust runtime reading shared GameProject JSON (2D, 2.5D Isometric, and 3D PBR + glTF GLB)"
+
+[features]
+default = []
+# Enable full Bevy 2D/2.5D/3D PBR GPU windowing runtime when building standalone native executables.
+native-window = ["dep:bevy"]
+
+[dependencies]
+anyhow = "1"
+game-core = { path = "../game-core" }
+bevy = { version = "0.15", optional = true, default-features = false, features = [
+    "bevy_animation",
+    "bevy_asset",
+    "bevy_core_pipeline",
+    "bevy_gltf",
+    "bevy_pbr",
+    "bevy_render",
+    "bevy_scene",
+    "bevy_sprite",
+    "bevy_winit",
+    "png",
+    "x11",
+] }

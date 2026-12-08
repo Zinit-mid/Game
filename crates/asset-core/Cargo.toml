@@ -1,0 +1,40 @@
+[package]
+name = "asset-core"
+version = "0.18.67"
+edition = "2021"
+rust-version = "1.95"
+description = "Core game asset scanning, decoding, 3D/sprite conversion and catalog library inherited from TruTienDemo"
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+bcdec_rs = "=0.2.1"
+crc32fast = "1.5"
+glam = "=0.30.9"
+gltf = { version = "=1.4.1", default-features = false, features = ["names", "utils", "KHR_materials_unlit", "KHR_texture_transform"] }
+image = { version = "=0.25.8", default-features = false, features = ["png", "jpeg", "webp", "tga", "dds", "bmp", "gif"] }
+keyvalues-parser = "0.2"
+lz4_flex = { version = "0.13", default-features = false, features = ["std", "safe-decode", "safe-encode"] }
+md-5 = "=0.10.6"
+ogg = "=0.9.2"
+opus-decoder = "=0.1.1"
+pcx = "=0.2.5"
+percent-encoding = "2.3"
+rar-rs = "=0.19.1"
+rusqlite = { version = "=0.32.1", features = ["backup", "bundled"] }
+ruzstd = "=0.8.2"
+same-file = "1"
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+steamlocate = "=2.1.1"
+symphonia = { version = "=0.5.5", default-features = false, features = ["adpcm", "flac", "mp3", "ogg", "pcm", "vorbis", "wav"] }
+tempfile = "3"
+ureq = { version = "=3.5.2", default-features = false, features = ["native-tls", "socks-proxy"] }
+walkdir = "2"
+zip = { version = "=4.6.1", default-features = false, features = ["deflate"] }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"
+windows-sys = { version = "0.61", features = ["Win32_System_SystemInformation"] }

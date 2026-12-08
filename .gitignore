@@ -1,0 +1,10 @@
+/target
+/apps/studio/node_modules
+/apps/studio/dist
+/apps/studio/src-tauri/target
+/apps/studio/src-tauri/gen
+*.db
+*.db-wal
+*.db-shm
+.DS_Store
+Thumbs.db
