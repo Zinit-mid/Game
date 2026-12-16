@@ -1,3 +1,4 @@
+import drawTerrain from "./terrain.js";
 import type {
   ActorDef,
   DialogueChoice,
@@ -731,11 +732,16 @@ export class StudioGameRuntime {
     };
   }
 
-  private drawTileSurface(def: TileDef, sx: number, sy: number, tw: number, th: number, ts: number, elevPx: number) {
+  private drawTileSurface(def: TileDef, sx: number, sy: number, tw: number, th: number, ts: number, elevPx: number, x: number, y: number) {
     const ctx = this.ctx;
     const img = def.asset_id ? this.images.get(def.asset_id) : undefined;
     const srcSize = def.tile_src_size || 32;
     const hasImg = Boolean(img && img.complete && img.naturalWidth > 0);
+    if (!hasImg && !def.asset_id) {
+      const iso = this.viewMode === "isometric25_d";
+      drawTerrain(ctx, def, sx, sy, iso ? tw : ts, iso ? th : ts, iso, x, y, elevPx);
+      return;
+    }
 
     if (this.viewMode === "isometric25_d") {
       const hw = tw * 0.5;
@@ -883,7 +889,7 @@ export class StudioGameRuntime {
           const def = this.tileById.get(groundLayer.cells[y * this.currentMap.width + x]);
           if (!def) continue;
           const pos = this.worldToScreen(x + 0.5, y + 0.5, camX, camY);
-          this.drawTileSurface(def, pos.sx, pos.sy, tw, th, ts, Math.max(0, def.elevation * 16));
+          this.drawTileSurface(def, pos.sx, pos.sy, tw, th, ts, Math.max(0, def.elevation * 16), x, y);
         }
       }
     }
@@ -909,7 +915,7 @@ export class StudioGameRuntime {
             depth: this.viewMode === "isometric25_d" ? x + y : y + 0.5,
             draw: () => {
               const pos = this.worldToScreen(x + 0.5, y + 0.5, camX, camY);
-              this.drawTileSurface(def, pos.sx, pos.sy, tw * 0.88, th * 0.88, ts * 0.86, Math.max(12, def.elevation * 22));
+              this.drawTileSurface(def, pos.sx, pos.sy, tw * 0.88, th * 0.88, ts * 0.86, Math.max(12, def.elevation * 22), x, y);
             },
           });
         }

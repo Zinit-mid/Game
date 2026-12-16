@@ -20,7 +20,10 @@ pub fn export_web_standalone(
     let copied_assets = copy_project_assets(project_dir, project, output_dir)?;
     let project_json = serde_json::to_string_pretty(project)?;
     fs::write(output_dir.join("project.json"), &project_json)?;
-    fs::write(output_dir.join("runtime.js"), STANDALONE_RUNTIME_JS)?;
+    let terrain = include_str!("../../../apps/studio/src/runtime/terrain.js")
+        .replacen("export default function", "function", 1);
+    let runtime = format!("(function () {{\n{terrain}\n{STANDALONE_RUNTIME_JS}\n}})();");
+    fs::write(output_dir.join("runtime.js"), runtime)?;
 
     // Escape closing </script> tags for safe inline embedding
     let safe_inline_json = project_json.replace("</", "<\\/");

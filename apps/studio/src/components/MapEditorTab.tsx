@@ -1,9 +1,10 @@
+import drawTerrain from "../runtime/terrain.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { studioApi } from "../api/bridge";
 import { Studio3DEditorViewport } from "../runtime/scene3d";
 import type { EntityPlacement, GameMap, GameProject, TileDef } from "../types/game";
 
-type EditorTool = "paint" | "erase" | "entity" | "select";
+type EditorTool = "fill" | "paint" | "erase" | "entity" | "select";
 
 interface MapEditorTabProps {
   project: GameProject;
@@ -29,6 +30,11 @@ export function MapEditorTab({ project, onChange }: MapEditorTabProps) {
   const stage3dRef = useRef<HTMLDivElement | null>(null);
   const viewport3dRef = useRef<Studio3DEditorViewport | null>(null);
   const pickerCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [radius, setRadius] = useState(0);
+  type Stroke = { map: string; layer: number; before: number[]; after: number[] };
+  const undo = useRef<Stroke[]>([]);
+  const redo = useRef<Stroke[]>([]);
+  const stroke = useRef<Stroke | null>(null);
   const paintingRef = useRef(false);
   const applyToolRef = useRef<(cell: { x: number; y: number }, isClick: boolean) => void>(() => {});
 
@@ -266,8 +272,8 @@ export function MapEditorTab({ project, onChange }: MapEditorTabProps) {
     if (isIso) {
       const tw = (project.iso_tile_width || 68) * zoom;
       const th = (project.iso_tile_height || 34) * zoom;
-      const ox = cx;
-      const oy = cy - activeMap.height * th * 0.35;
+      const ox = cx - (activeMap.width - activeMap.height) * tw * 0.25;
+      const oy = cy - (activeMap.width + activeMap.height) * th * 0.25;
       const dx = sx - ox;
       const dy = sy - oy;
       const gx = Math.floor((dx / (tw * 0.5) + dy / (th * 0.5)) * 0.5);
@@ -285,19 +291,60 @@ export function MapEditorTab({ project, onChange }: MapEditorTabProps) {
     return { x: gx, y: gy };
   };
 
+  const restoreStroke = (forward: boolean) => {
+    if (!activeMap || paintingRef.current) return;
+    const source = forward ? redo.current : undo.current;
+    const entry = source.at(-1);
+    if (!entry || entry.map !== activeMap.id) return;
+    const layer = activeMap.layers[entry.layer];
+    if (!layer || layer.cells !== (forward ? entry.before : entry.after)) return;
+    source.pop();
+    (forward ? undo.current : redo.current).push(entry);
+    setActiveLayerIndex(entry.layer);
+    updateMap(m => ({ ...m, layers: m.layers.map((l,i) => i === entry.layer
+      ? { ...l, cells: forward ? entry.after : entry.before } : l) }));
+  };
+
+  useEffect(() => {
+    undo.current = [];
+    redo.current = [];
+    stroke.current = null;
+  }, [activeMap?.id]);
+
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.defaultPrevented ||
+          (event.target instanceof HTMLElement && event.target.closest("input,textarea,select,[contenteditable]"))) return;
+      const k = event.key.toLowerCase();
+      if (k !== "z" && k !== "y") return;
+      event.preventDefault();
+      restoreStroke(k === "y" || event.shiftKey);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
+
   const applyToolAt = (cell: { x: number; y: number }, isClick: boolean) => {
     if (!activeMap) return;
-    if (tool === "paint" || tool === "erase") {
+    if (tool === "paint" || tool === "erase" || tool === "fill") {
+      if (isClick) stroke.current = null;
+      const layer = activeMap.layers[activeLayerIndex];
+      if (!layer?.visible) return;
       const value = tool === "erase" ? 0 : selectedTileId;
-      updateMap((m) => ({
-        ...m,
-        layers: m.layers.map((layer, idx) => {
-          if (idx !== activeLayerIndex) return layer;
-          const cells = layer.cells.slice();
-          cells[cell.y * m.width + cell.x] = value;
-          return { ...layer, cells };
-        }),
-      }));
+      const { width, height } = activeMap;
+      const cells = paintRegion(layer.cells, width, height, cell.x, cell.y, value, radius, tool === "fill");
+      if (!cells) return;
+      if (!stroke.current || stroke.current.after !== layer.cells || stroke.current.layer !== activeLayerIndex) {
+        stroke.current = { map: activeMap.id, layer: activeLayerIndex, before: layer.cells, after: cells };
+        undo.current.push(stroke.current);
+        const limit = Math.max(1, Math.min(40, Math.floor(2000000 / cells.length)));
+        while (undo.current.length > limit) undo.current.shift();
+      } else {
+        stroke.current.after = cells;
+      }
+      redo.current = [];
+      updateMap(m => ({ ...m, layers: m.layers.map((l,i) =>
+        i === activeLayerIndex ? { ...l, cells } : l) }));
     } else if (tool === "entity" && isClick) {
       const actor = actorById.get(spawnActorId);
       if (!actor) return;
@@ -371,13 +418,13 @@ export function MapEditorTab({ project, onChange }: MapEditorTabProps) {
     const ts = (project.tile_size || 48) * zoom;
     const tw = (project.iso_tile_width || 68) * zoom;
     const th = (project.iso_tile_height || 34) * zoom;
-    const isoOy = cy - activeMap.height * th * 0.35;
+    const isoOy = cy - (activeMap.width + activeMap.height) * th * 0.25;
     const topStartX = cx - activeMap.width * ts * 0.5;
     const topStartY = cy - activeMap.height * ts * 0.5;
 
     const toScreen = (wx: number, wy: number) =>
       isIso
-        ? { sx: cx + (wx - wy) * (tw * 0.5), sy: isoOy + (wx + wy) * (th * 0.5) }
+        ? { sx: cx - (activeMap.width - activeMap.height) * tw * 0.25 + (wx - wy) * (tw * 0.5), sy: isoOy + (wx + wy) * (th * 0.5) }
         : { sx: topStartX + wx * ts, sy: topStartY + wy * ts };
 
     const drawIsoTile = (sx: number, sy: number, def: TileDef, elevPx: number) => {
@@ -444,7 +491,8 @@ export function MapEditorTab({ project, onChange }: MapEditorTabProps) {
               layer.kind === "decor"
                 ? Math.max(12, def.elevation * 18 * zoom)
                 : Math.max(0, def.elevation * 10 * zoom);
-            drawIsoTile(p.sx, p.sy, def, elev);
+            if (!def.asset_id) drawTerrain(ctx, def, p.sx, p.sy, tw, th, true, x, y, elev);
+            else drawIsoTile(p.sx, p.sy, def, elev);
           } else {
             const p = toScreen(x, y);
             const img = def.asset_id ? loadedTilesets.get(def.asset_id) : undefined;
@@ -465,6 +513,8 @@ export function MapEditorTab({ project, onChange }: MapEditorTabProps) {
               );
               ctx.strokeStyle = "rgba(255,255,255,0.05)";
               ctx.strokeRect(p.sx, p.sy, ts, ts);
+            } else if (!def.asset_id) {
+              drawTerrain(ctx, def, p.sx + ts/2, p.sy + ts/2, ts, ts, false, x, y, 0);
             } else if (layer.kind === "decor") {
               ctx.fillStyle = def.color;
               ctx.fillRect(p.sx + ts * 0.1, p.sy + ts * 0.06, ts * 0.8, ts * 0.86);
@@ -685,7 +735,15 @@ export function MapEditorTab({ project, onChange }: MapEditorTabProps) {
 
       {/* Center: Interactive 2D/2.5D Canvas */}
       <section className="stage">
-        <div className="stage-toolbar">
+        <div className="stage-toolbar" style={{flexWrap:"wrap", height:"auto", gap:6}}>
+          <div className="segmented">
+            <select aria-label="Cỡ cọ và tẩy" style={{width:84}} value={radius} onChange={e => setRadius(Number(e.target.value))}>
+              <option value={0}>1 × 1</option><option value={1}>3 × 3</option><option value={2}>5 × 5</option>
+            </select>
+            <button type="button" className={tool === "fill" ? "active" : ""} onClick={() => setTool("fill")}>Đổ vùng</button>
+            <button type="button" title="Hoàn tác nét vẽ (Ctrl+Z)" onClick={() => restoreStroke(false)}>↶</button>
+            <button type="button" title="Làm lại nét vẽ (Ctrl+Y)" onClick={() => restoreStroke(true)}>↷</button>
+          </div>
           <div className="segmented">
             <button type="button" className={tool === "paint" ? "active" : ""} onClick={() => setTool("paint")}>
               Cọ vẽ
@@ -740,6 +798,7 @@ export function MapEditorTab({ project, onChange }: MapEditorTabProps) {
             <canvas
               ref={canvasRef}
               onMouseDown={(e) => {
+                if (e.button !== 0) return;
                 paintingRef.current = true;
                 const cell = screenToCell(e.clientX, e.clientY);
                 if (cell) applyToolAt(cell, true);
@@ -1104,4 +1163,40 @@ export function MapEditorTab({ project, onChange }: MapEditorTabProps) {
       </aside>
     </div>
   );
+}
+
+function paintRegion(source: number[], width: number, height: number, x: number, y: number,
+  value: number, radius: number, fill: boolean) {
+  if (x < 0 || y < 0 || x >= width || y >= height || source.length !== width * height) return null;
+  const start = y * width + x;
+  const target = source[start];
+  if ((fill || !radius) && target === value) return null;
+  const cells = source.slice();
+  if (fill) {
+    const pending = [start];
+    cells[start] = value;
+    const visit = (i: number) => {
+      if (cells[i] === target) {
+        cells[i] = value;
+        pending.push(i);
+      }
+    };
+    while (pending.length) {
+      const i = pending.pop()!;
+      if (i % width) visit(i-1);
+      if (i % width < width-1) visit(i+1);
+      if (i >= width) visit(i-width);
+      if (i+width < cells.length) visit(i+width);
+    }
+  } else {
+    let changed = false;
+    for (let j = Math.max(0,y-radius); j <= Math.min(height-1,y+radius); j++) {
+      for (let i = Math.max(0,x-radius); i <= Math.min(width-1,x+radius); i++) {
+        if (cells[j*width+i] !== value) changed = true;
+        cells[j*width+i] = value;
+      }
+    }
+    if (!changed) return null;
+  }
+  return cells;
 }

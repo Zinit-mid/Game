@@ -512,10 +512,15 @@
     }
   }
 
-  function drawTileSurface(def, sx, sy, tw, th, ts, elevPx) {
+  function drawTileSurface(def, sx, sy, tw, th, ts, elevPx, x, y) {
     const img = def.asset_id ? loadedImages.get(def.asset_id) : null;
     const srcSize = def.tile_src_size || 32;
     const hasImg = img && img.complete && img.naturalWidth > 0;
+    if (!hasImg && !def.asset_id) {
+      const iso = viewMode === "isometric25_d";
+      drawTerrain(ctx, def, sx, sy, iso ? tw : ts, iso ? th : ts, iso, x, y, elevPx);
+      return;
+    }
 
     if (viewMode === "isometric25_d") {
       const hw = tw * 0.5;
@@ -651,7 +656,7 @@
           const def = tileById.get(groundLayer.cells[y * currentMap.width + x]);
           if (!def) continue;
           const pos = worldToScreen(x + 0.5, y + 0.5, camX, camY);
-          drawTileSurface(def, pos.sx, pos.sy, tw, th, ts, Math.max(0, def.elevation * 16));
+          drawTileSurface(def, pos.sx, pos.sy, tw, th, ts, Math.max(0, def.elevation * 16), x, y);
         }
       }
     }
@@ -677,7 +682,7 @@
             depth: viewMode === "isometric25_d" ? x + y : y + 0.5,
             draw() {
               const pos = worldToScreen(x + 0.5, y + 0.5, camX, camY);
-              drawTileSurface(def, pos.sx, pos.sy, tw * 0.88, th * 0.88, ts * 0.86, Math.max(12, def.elevation * 22));
+              drawTileSurface(def, pos.sx, pos.sy, tw * 0.88, th * 0.88, ts * 0.86, Math.max(12, def.elevation * 22), x, y);
             },
           });
         }
