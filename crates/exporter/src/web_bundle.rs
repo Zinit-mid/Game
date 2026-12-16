@@ -22,7 +22,9 @@ pub fn export_web_standalone(
     fs::write(output_dir.join("project.json"), &project_json)?;
     let terrain = include_str!("../../../apps/studio/src/runtime/terrain.js")
         .replacen("export default function", "function", 1);
-    let runtime = format!("(function () {{\n{terrain}\n{STANDALONE_RUNTIME_JS}\n}})();");
+    let figure = include_str!("../../../apps/studio/src/runtime/figure.js")
+        .replacen("export default function", "function", 1);
+    let runtime = format!("(function () {{\n{terrain}\n{figure}\n{STANDALONE_RUNTIME_JS}\n}})();");
     fs::write(output_dir.join("runtime.js"), runtime)?;
 
     // Escape closing </script> tags for safe inline embedding

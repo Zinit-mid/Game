@@ -76,6 +76,20 @@ export default function drawTerrain(ctx, tile, sx, sy, w, h, iso, x, y, elevatio
         ctx.fillRect(u+.03,row/rows+.015,step-.06,.022);
       }
     }
+    if (bridge) {
+      for (const edge of [.04,.89]) {
+        ctx.fillStyle="#462f24";
+        ctx.fillRect(edge,0,.075,1);
+        ctx.fillStyle="#e4b477";
+        ctx.fillRect(edge,0,.025,1);
+        for (const v of [.06,.85]) {
+          ctx.fillStyle="#342525";
+          ctx.fillRect(edge-.017,v,.11,.105);
+          ctx.fillStyle="#ffd892";
+          ctx.fillRect(edge+.012,v+.018,.05,.05);
+        }
+      }
+    }
   } else if (water) {
     const g = ctx.createLinearGradient(0,0,1,1);
     g.addColorStop(0,"#093b6033");
@@ -100,6 +114,14 @@ export default function drawTerrain(ctx, tile, sx, sy, w, h, iso, x, y, elevatio
       if (i%4===0) polygon("#c2d98366",u,v,u-.085,v-.12,u+.025,v-.04,u+.052,v-.12,u+.052,v);
     }
     if (rand() < .22) {
+      for (let j=0;j<3;j++) {
+        const u=.17+rand()*.66, v=.18+rand()*.64;
+        ctx.fillStyle=j===0 ? "#ffbdb7" : "#fff4d9";
+        ctx.fillRect(u-.065,v-.022,.13,.044);
+        ctx.fillRect(u-.022,v-.065,.044,.13);
+        ctx.fillStyle="#e6a23a";
+        ctx.fillRect(u-.02,v-.02,.04,.04);
+      }
       ctx.fillStyle="#ffe2a6";
       ctx.fillRect(.34,.42,.06,.06);
       ctx.fillRect(.47,.38,.045,.045);

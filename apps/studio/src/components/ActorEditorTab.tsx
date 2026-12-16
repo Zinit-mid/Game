@@ -1,3 +1,4 @@
+import drawFigure from "../runtime/figure.js";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { studioApi } from "../api/bridge";
@@ -195,21 +196,8 @@ export function ActorEditorTab({ project, onChange }: ActorEditorTabProps) {
       } else {
         const dirs = Math.max(1, actor.sprite.directions || 8);
         const angle = (previewDir / dirs) * Math.PI * 2;
-        const bob = Math.sin(elapsed * 6) * 4;
-        ctx.fillStyle = actor.color;
-        ctx.beginPath();
-        ctx.arc(cx, cy - 18 + bob, 28, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = actor.accent_color;
-        ctx.lineWidth = 3;
-        ctx.stroke();
-
-        ctx.strokeStyle = "#f2c76e";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - 18 + bob);
-        ctx.lineTo(cx + Math.cos(angle) * 42, cy - 18 + bob + Math.sin(angle) * 28);
-        ctx.stroke();
+        drawFigure(ctx, cx, canvas.height * .85, canvas.height * .76, actor.name,
+          actor.color, actor.accent_color, angle, elapsed, actor.role === "boss");
       }
       raf = requestAnimationFrame(draw);
     };
@@ -454,7 +442,7 @@ export function ActorEditorTab({ project, onChange }: ActorEditorTabProps) {
                     }))
                   }
                 >
-                  <option value="">(Mặc định hình khối RPG)</option>
+                  <option value="">(Nhân vật minh họa mặc định)</option>
                   {spriteAssets.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name}

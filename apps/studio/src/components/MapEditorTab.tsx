@@ -1,3 +1,4 @@
+import drawFigure from "../runtime/figure.js";
 import drawTerrain from "../runtime/terrain.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { studioApi } from "../api/bridge";
@@ -560,17 +561,20 @@ export function MapEditorTab({ project, onChange }: MapEditorTabProps) {
       const actor = actorById.get(ent.actor_id);
       const ep = toScreen(ent.x, ent.y);
       const r = (actor?.role === "boss" ? 16 : 12) * zoom;
-      ctx.fillStyle = actor?.color || "#d9a441";
-      ctx.beginPath();
-      ctx.arc(ep.sx, ep.sy - r * 0.7, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = ent.id === selectedEntityId ? "#ffffff" : actor?.accent_color || "#fff";
-      ctx.lineWidth = ent.id === selectedEntityId ? 3 : 1.5;
-      ctx.stroke();
+      if (ent.id === selectedEntityId) {
+        ctx.strokeStyle = "#ffe29a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(ep.sx, ep.sy, r*1.5, r*.55, 0, 0, Math.PI*2);
+        ctx.stroke();
+      }
+      drawFigure(ctx, ep.sx, ep.sy, r*3.3, ent.name, actor?.color || "#d9a441",
+        actor?.accent_color || "#fff", ent.facing * Math.PI * 2 / Math.max(1, actor?.sprite.directions || 8),
+        0, actor?.role === "boss");
       ctx.fillStyle = "#ecf3ef";
       ctx.font = "600 11px Segoe UI, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(ent.name, ep.sx, ep.sy - r * 1.9);
+      ctx.fillText(ent.name, ep.sx, ep.sy - r * 3.6);
     }
 
     // Hover outline

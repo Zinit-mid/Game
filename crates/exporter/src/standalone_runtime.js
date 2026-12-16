@@ -599,7 +599,9 @@
     ctx.fill();
 
     const img = spriteCfg && spriteCfg.asset_id ? loadedImages.get(spriteCfg.asset_id) : null;
+    let top = radius * 3.35;
     if (img && img.complete && img.naturalWidth > 0) {
+      top = radius * 2;
       const cols = Math.max(1, spriteCfg.columns || 4);
       const rows = Math.max(1, spriteCfg.rows || 8);
       const fw = img.naturalWidth / cols;
@@ -612,26 +614,21 @@
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(img, col * fw, row * fh, fw, fh, pos.sx - dw * 0.5, pos.sy - dh * (spriteCfg.pivot_y || 0.9), dw, dh);
     } else {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(pos.sx, pos.sy - radius * 0.9, radius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = isBoss ? 2.5 : 1.5;
-      ctx.stroke();
+      drawFigure(ctx, pos.sx, pos.sy, radius * 3.1, name, color, accent,
+        facing * Math.PI * 2 / Math.max(1, spriteCfg?.directions || 8), animTime, isBoss);
     }
 
     ctx.font = "600 11px Segoe UI, sans-serif";
     ctx.textAlign = "center";
     ctx.fillStyle = "#eaf4ef";
-    ctx.fillText(name, pos.sx, pos.sy - radius * 2.15);
+    ctx.fillText(name, pos.sx, pos.sy - top - 7);
 
     if (maxHp > 0) {
       const bw = isBoss ? 56 : 38;
       ctx.fillStyle = "rgba(0,0,0,0.6)";
-      ctx.fillRect(pos.sx - bw / 2, pos.sy - radius * 2.0, bw, 5);
+      ctx.fillRect(pos.sx - bw / 2, pos.sy - top, bw, 5);
       ctx.fillStyle = isBoss ? "#f2c14e" : "#5bd6c5";
-      ctx.fillRect(pos.sx - bw / 2, pos.sy - radius * 2.0, bw * Math.max(0, hp / maxHp), 5);
+      ctx.fillRect(pos.sx - bw / 2, pos.sy - top, bw * Math.max(0, hp / maxHp), 5);
     }
   }
 
